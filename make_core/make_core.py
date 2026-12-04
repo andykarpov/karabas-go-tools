@@ -728,10 +728,14 @@ def kg2_osd(cfg, board, strings):
                 if t != 'F':
                     fail("%s: only F items can be read-only" % where)
                 flags |= 2
+            if item.get("sd2"):
+                if t != 'F' or item.get("physical"):
+                    fail("%s: only F items without \"physical\" can have \"sd2\"" % where)
+                flags |= 16
             if item.get("autoload"):
                 flags |= 4
         else:
-            for k in ("slot", "exts", "extensions", "dir", "file", "filename", "physical", "readonly", "autoload"):
+            for k in ("slot", "exts", "extensions", "dir", "file", "filename", "physical", "readonly", "sd2", "autoload"):
                 if k in item:
                     fail("%s: \"%s\" is for F / FL items" % (where, k))
         p["flags"] = flags

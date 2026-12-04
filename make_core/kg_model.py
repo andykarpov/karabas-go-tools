@@ -180,6 +180,7 @@ def read_kgo2(data, board):
                 it["autoload"] = bool(flags & 4)
                 it["physical"] = bool(flags & 1)
                 it["readonly"] = bool(flags & 2)
+                it["sd2"] = bool(flags & 16)
                 it["exts"] = norm_exts(s(exts))
                 it["dir"] = s(d)
                 it["files"] = [s(struct.unpack_from("<H", o, fo + 2 * j)[0]) for j in range(nf)]
