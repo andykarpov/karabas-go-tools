@@ -144,7 +144,10 @@ An item of type `R` is a switch whose options are shown as one row each, with th
   too (only `save_dir` / `save_name` mean something there). The kgo1 top-level keys `dir`, `extensions`, `filename`, `save_dir` are taken
   into `loader` when it is not given.
 - F / FL items: `slot`, `dir`, `exts`, `file`, `autoload` (FL), `physical` (F, Karabas Go: the
-  physical floppy drives in the browser), `readonly` (F: the image is mounted without writes).
+  physical floppy drives in the browser), `readonly` (F: the image is mounted without writes),
+  `sd2` (F, not with `physical`: two disks in the slot, the image and the whole second SD card; the
+  firmware's `docs/protocol.md`, "Two disks in one slot"; one such item per core, for a core that
+  wires SD2 through to the MCU).
 - `drives` (top level, or per board): the names of the physical floppy drives 0 and 1 in the
   browser of a `physical` item and as its value, 1..8 ASCII chars each without a comma, e.g.
   `["A", "B"]`. Without it the firmware calls them `DF0` / `DF1` (the Amiga names); a missing second
@@ -299,7 +302,7 @@ Item record (48 bytes):
 | Offset | Size | Field |
 | --- | --- | --- |
 | 0 | 1 | type: 0 S, 1 N, 2 T, 3 H, 4 P, 5 F, 6 FL, 7 M, 8 separator (as kgo1) |
-| 1 | 1 | flags: bit 0 physical (F), bit 1 read-only (F), bit 2 autoload (FL), bit 3 radio (type 0, written for an `R` item), bits 4..7 reserved |
+| 1 | 1 | flags: bit 0 physical (F), bit 1 read-only (F), bit 2 autoload (FL), bit 3 radio (type 0, written for an `R` item), bit 4 sd2 (F), bits 5..7 reserved |
 | 2 | 1 | switch index (`CMD_SWITCHES`), 255 = none |
 | 3 | 1 | page of the item, 0 = the main menu |
 | 4 | 1 | M: the page it opens |
