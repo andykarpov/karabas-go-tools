@@ -14,6 +14,10 @@ pentevo/tools/rs232mnt, both of TS-Labs and Alex Rider):
   write    data[256] crc after the request   crc = XOR of the data; no answer
 The sector is at (track * 16 + sector) * 256 of the image. A drive without an
 image reads zeros. Writes go into the image file at once (-ro: not at all).
+A write is not answered, so a sector whose bytes were lost on the way is
+dropped: its CRC is wrong, or (the XOR does not see lost zero bytes) the next
+request is inside its 256 bytes; the requests after it are found again there.
+A sector whose data holds a whole valid request is dropped too (rare).
 
 Only the standard library on Linux / macOS (termios); on Windows pyserial.
 """
@@ -70,6 +74,20 @@ class Mounter:
         f.write(data)
         f.flush()
 
+    @staticmethod
+    def is_request(b):
+        return (len(b) >= 7 and b[0] == 0xAA and b[1] == 0x55 and xor(b[:6]) == b[6]
+                and b[3] in (OP_RD, OP_WR) and b[2] <= 3 and b[5] <= 15)
+
+    def request_at(self, data):
+        """The offset of a whole request in data, -1 if none."""
+        i = data.find(TOKEN)
+        while 0 <= i <= len(data) - 7:
+            if self.is_request(data[i:i + 7]):
+                return i
+            i = data.find(TOKEN, i + 1)
+        return -1
+
     def feed(self, data):
         self.buf += data
         out = bytearray()
@@ -78,13 +96,16 @@ class Mounter:
                 if len(self.buf) < SECTOR + 1:
                     break
                 data, crc = bytes(self.buf[:SECTOR]), self.buf[SECTOR]
-                del self.buf[:SECTOR + 1]
                 drive, track, sector = self.write_req
                 self.write_req = None
-                if xor(data) != crc:
+                # Bytes lost on the way: a wrong CRC, or (XOR does not see lost zero
+                # bytes, and a request XORs to 0) the next request inside the data.
+                # The 257 bytes are then searched again for that request.
+                if xor(data) != crc or self.request_at(data) >= 0:
                     self.stats['bad data'] += 1
-                    self.log('write %s:%d:%d: bad CRC, not written' % ('ABCD'[drive], track, sector))
+                    self.log('write %s:%d:%d: bytes lost, not written' % ('ABCD'[drive], track, sector))
                     continue
+                del self.buf[:SECTOR + 1]
                 self.write_sector(drive, track, sector, data)
                 self.stats['write'] += 1
                 continue
@@ -95,8 +116,8 @@ class Mounter:
             del self.buf[:i]
             if len(self.buf) < 7:
                 break
-            drive, op, track, sector, crc = self.buf[2:7]
-            if xor(self.buf[:6]) != crc or op not in (OP_RD, OP_WR) or drive > 3 or sector > 15:
+            drive, op, track, sector = self.buf[2:6]
+            if not self.is_request(self.buf[:7]):
                 self.stats['bad request'] += 1
                 del self.buf[:1]        # not a request: look for the next token
                 continue

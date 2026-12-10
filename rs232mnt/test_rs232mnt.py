@@ -61,8 +61,30 @@ class Rs232Mount(unittest.TestCase):
         ro.feed(request(0, 6, 2, 5) + data + bytes((xor(data),)))
         self.assertEqual(self.img.getvalue(), before)
 
+    def test_bytes_lost_in_a_write(self):
+        """A write that lost bytes is dropped, the write after it is not."""
+        d1, d2 = bytes([1]) * SECTOR, bytes([2]) * SECTOR
+        w1 = request(0, 6, 1, 0) + d1 + bytes((xor(d1),))
+        w2 = request(0, 6, 1, 1) + d2 + bytes((xor(d2),))
+        out = self.m.feed(w1[:100] + w1[124:] + w2 + request(0, 5, 1, 1))
+        self.assertEqual(out[2:-1], d2)
+        self.assertEqual(self.img.getvalue()[16 * SECTOR:17 * SECTOR], bytes([16]) * SECTOR)
+        self.assertEqual(self.img.getvalue()[17 * SECTOR:18 * SECTOR], d2)
+
+    def test_lost_zero_bytes(self):
+        """Zeros lost from a write: its XOR is still right, the request after it is found."""
+        d1, d2 = bytes(SECTOR), bytes([2]) * SECTOR
+        w1 = request(0, 6, 1, 0) + d1 + bytes((xor(d1),))
+        w2 = request(0, 6, 1, 1) + d2 + bytes((xor(d2),))
+        self.m.feed(w1[:50] + w1[70:] + w2)
+        self.assertEqual(self.img.getvalue()[16 * SECTOR:17 * SECTOR], bytes([16]) * SECTOR)
+        self.assertEqual(self.img.getvalue()[17 * SECTOR:18 * SECTOR], d2)
+        self.assertEqual(self.m.stats['write'], 1)
+
     def test_write_data_with_token_bytes(self):
-        data = (b'\xAA\x55' + request(0, 5, 0, 0)) * 28 + bytes(4)
+        bad = bytearray(request(0, 5, 0, 0))
+        bad[-1] ^= 1                                    # AA 55 but not a request
+        data = (b'\xAA\x55' + bytes(bad)) * 28 + bytes(4)
         self.assertEqual(len(data), SECTOR)
         self.assertEqual(self.m.feed(request(0, 6, 0, 1) + data + bytes((xor(data),))), b'')
         self.assertEqual(self.img.getvalue()[SECTOR:2 * SECTOR], data)

@@ -19,6 +19,13 @@ on Windows).
 In Wild Commander: start TR-DOS Mounter from the F10 menu (or Enter on a TRD),
 choose Mount RS-232, then reset into TR-DOS as with an image of the SD card.
 
+A write is not answered by the PC, so a sector whose bytes were lost on the way
+cannot be sent again: it is dropped with a "bytes lost" line (the XOR of the
+protocol misses lost zero bytes; the script also takes a request inside the data
+of a write as lost bytes). On the TS-Conf core of 26112801 writes lose bytes:
+its RS-232 transmitter does not wait for the queue to the MCU (to be fixed in
+the core); reads are fine.
+
 The protocol is that of `rsemu.asm` (the vDOS of the plugin, by Alex Rider) and
 `rs232mnt.cpp` (zx-evo `pentevo/tools/rs232mnt`); it is described at the top of
 `rs232mnt.py`. `test_rs232mnt.py` checks it. Linux / macOS need only Python 3;
