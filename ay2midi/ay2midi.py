@@ -6,7 +6,7 @@
   ay2midi.py TUNE.txt -o NEW.mid      the edited text again
 
 Only the standard library. How it works, the options, the text format: README.md beside this file."""
-import argparse, collections, math, os, re, statistics, struct, subprocess, sys
+import argparse, collections, math, os, re, statistics, struct, subprocess, sys, tempfile
 
 NAMES = 'C C# D D# E F F# G G# A A# B'.split()
 SEMI = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
@@ -1156,6 +1156,45 @@ class Song:
             ''.join('.-#'[x] for x in self.level), ' '.join(ch[:32]), ' ...' if len(ch) > 32 else ''))
 
 
+def keep(path):
+    if os.path.exists(path):                          # it may have been edited by hand
+        os.replace(path, path + '.bak')
+
+
+def render(a, mid):
+    print('  ' + mid)
+    if a.wav:
+        subprocess.run(['fluidsynth', '-ni', '-g', '0.35', '-F', os.path.splitext(mid)[0] + '.wav', a.sf2, mid], check=True, stdout=subprocess.DEVNULL)
+
+
+def scored(a, base, score, tune=None):
+    """a score: written by Claude (--ai), changed by it, or only played"""
+    sys.modules.setdefault('ay2midi', sys.modules[__name__])
+    import ay2midi_ai as ai
+    if a.ai:
+        if tune:
+            with tempfile.TemporaryDirectory() as t:
+                write_text(tune, t + '/t')
+                with open(t + '/t', encoding='utf-8') as f:
+                    text = f.read()
+        song = ai.arrange(text if tune else '', a, tune, score)
+        path = a.input if score else base + '-ai.txt'
+        keep(path)
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(song.text.rstrip() + '\n')
+        print('  the score: ' + path)
+    else:
+        song = ai.Score(score, a.ms)
+        if song.wrong:
+            raise Fail('; '.join(song.wrong[:9]))
+    mid = a.out or base + ('.mid' if score else '-ai.mid')
+    song.midi(mid, a.single)
+    print(song.sketch())
+    for x in song.remarks(tune):
+        print('  ? ' + x)
+    render(a, mid)
+
+
 def main():
     p = argparse.ArgumentParser(description='AY / YM music (PT3, PSG) -> General MIDI: the tune off the registers, arranged anew. See README.md.')
     p.add_argument('input', help='.pt3 (TurboSound too), .psg, or the .txt this tool wrote')
@@ -1163,6 +1202,11 @@ def main():
     p.add_argument('-s', '--style', choices=sorted(STYLES), help='electro; triplet where a bar is 12 steps')
     p.add_argument('--all', action='store_true', help='every style: NAME-<style>.mid')
     p.add_argument('--text', help='where the tune by steps goes (NAME.txt; an existing one is kept as NAME.txt.bak); "none": nowhere')
+    p.add_argument('--ai', action='store_true', help='Claude arranges it (needs Claude Code): NAME-ai.txt, a score to edit, and NAME-ai.mid; of a score: changes it')
+    p.add_argument('--wish', default='', help='--ai: what you want, in your words, any language')
+    p.add_argument('--model', default='claude-opus-5-6', help='--ai: the model')
+    p.add_argument('--effort', default='high', choices=('low', 'medium', 'high', 'xhigh', 'max'), help='--ai: how long it thinks')
+    p.add_argument('--budget', type=float, default=5, help='--ai: at most so many dollars (list price) for each of up to three answers')
     p.add_argument('--rounds', type=int, help='play the tune so many times')
     p.add_argument('--calm', default='', help='bars with fewer drums: 24-28,56-60 (from 0, the last not included)')
     p.add_argument('--rows', help='only these rows: 64-512')
@@ -1182,6 +1226,10 @@ def main():
             d = f.read()
         print(os.path.basename(a.input))
         calm = [tuple(map(int, x.split('-'))) for x in a.calm.split(',') if x]
+        if a.wish and not a.ai:
+            raise Fail('--wish goes with --ai')
+        if re.search(rb'(?m)^part ', d) and a.input.lower().endswith('.txt'):
+            return scored(a, base, d.decode('utf-8'))
         if d[:4] == b'PSG\x1a':
             tune = listen(read_psg(d), a)
         elif a.input.lower().endswith('.txt'):
@@ -1190,10 +1238,11 @@ def main():
             tune = listen(read_pt3(d), a)
         if not a.input.lower().endswith('.txt') and a.text != 'none':
             path = a.text or base + '.txt'
-            if os.path.exists(path):                  # it may have been edited by hand
-                os.replace(path, path + '.bak')
+            keep(path)
             write_text(tune, path)
             print('  the tune: ' + path)
+        if a.ai:
+            return scored(a, base, None, tune)
         style = a.style or ('triplet' if tune.beat == 3 else 'electro')
         for s in sorted(STYLES) if a.all else [style]:
             out = '%s-%s.mid' % (base, s) if a.all else a.out or base + '.mid'
