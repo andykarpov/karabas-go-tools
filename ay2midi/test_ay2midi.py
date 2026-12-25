@@ -1,11 +1,24 @@
 #!/usr/bin/env python3
 """python3 test_ay2midi.py: the tool on made up music (no files needed), under a second"""
-import argparse, collections, os, struct, subprocess, sys, tempfile, unittest
+import argparse, collections, json, os, struct, subprocess, sys, tempfile, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ay2midi as A
+import ay2midi_ai as ai
 
 CLOCK = 1773400
+SCORE = '''# T
+bar 16 16 4
+time 0 120
+part L lead 65 110 60 60 20
+part B bass 33 105 64 10 0
+part D drums
+L0 E5 - - - | G5 - - A5 | B5:14 - - - | - - . .
+B0 C2 - . C2 | . . C2 - | G2 - . G2 | . . C3 -
+D0 kh . h . | sh . h k:7 | kh . h . | sh . h o
+order
+L0/B0/D0  B0/D0  L0/B0/D0
+'''
 
 
 def period(n):
@@ -161,6 +174,51 @@ class Test(unittest.TestCase):
             self.assertEqual(first, load(d + '/y.mid'))
             save(d + '/z.pt3', b'nothing')
             self.assertNotEqual(subprocess.run(tool + [d + '/z.pt3'], stderr=subprocess.DEVNULL, stdout=subprocess.DEVNULL).returncode, 0)
+
+
+    def test_score(self):
+        s = ai.Score(SCORE)
+        self.assertEqual((s.wrong, s.bars, len(s.on['lead', 76]), s.remarks()), ([], 3, 2, []))
+        self.assertEqual(s.on['bass', 36][0][:2], [0, 1.88])
+        self.assertEqual({k: v for k, v in s.drums.items() if k[0] == 0}.keys(), {(0, 36), (0, 42)})
+        for a, b, what in (('E5 -', 'E5', '15 steps'), ('G2', 'Gb2', 'what is'), ('/D0  B0', '/D7  B0', 'no line D7'), ('part D drums', 'part D', 'can not be read'),
+                           ('L0/B0/D0  B0', 'L0/L0  B0', 'two lines'), ('order', '', 'must be'), ('lead 65', 'lead 165', 'can not be read')):
+            self.assertIn(what, '; '.join(ai.Score(SCORE.replace(a, b, 1)).wrong), (a, b))
+        rub = ai.Score(SCORE.replace('B0 C2 - . C2', 'B0 D#4 - - -'))
+        self.assertIn('rub', '; '.join(rub.remarks()))
+
+    def test_ai(self):
+        """with a "claude" that gives a bad score first, then a good one"""
+        with tempfile.TemporaryDirectory() as d:
+            save(d + '/x.pt3', pt3())
+            save(d + '/claude', ('#!%s -I\n' % sys.executable + '''import json, os, sys
+d, q = os.path.dirname(os.path.abspath(__file__)), sys.stdin.read()
+n = len([x for x in os.listdir(d) if x.startswith('q')])
+open(d + '/q%d' % n, 'w').write(q)
+json.dump(sys.argv, open(d + '/a%d' % n, 'w'))
+s = open(d + '/s').read()
+print(json.dumps(dict(is_error=False, total_cost_usd=.5, structured_output=dict(about='ABOUT', score=s if n else s.replace('G2', 'H2')))))
+''').encode())
+            os.chmod(d + '/claude', 0o755)
+            save(d + '/s', SCORE.encode())
+            tool = [sys.executable, '-B', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ay2midi.py')]
+            env = dict(os.environ, PATH=d)
+            out = subprocess.run(tool + [d + '/x.pt3', '--ai', '--wish', 'softer'], check=True, stdout=subprocess.PIPE, text=True, env=env).stdout
+            self.assertIn('ABOUT', out)
+            self.assertIn('$1.00', out)
+            self.assertEqual(load(d + '/x-ai.txt').decode(), SCORE)
+            q = load(d + '/q0').decode()
+            self.assertTrue('C4 -' in q and 'softer' in q and 'what is "H2"' in load(d + '/q1').decode())
+            args = json.loads(load(d + '/a0'))
+            self.assertEqual(args[args.index('--tools') + 1], '')
+            first = load(d + '/x-ai.mid')
+            subprocess.run(tool + [d + '/x-ai.txt', '-o', d + '/y.mid'], check=True, stdout=subprocess.DEVNULL, env=env)
+            self.assertEqual(first, load(d + '/y.mid'))
+            subprocess.run(tool + [d + '/x-ai.txt', '--ai', '--wish', 'louder'], check=True, stdout=subprocess.DEVNULL, env=env)
+            self.assertTrue('part L lead' in load(d + '/q2').decode() and os.path.exists(d + '/x-ai.txt.bak'))
+            os.remove(d + '/claude')
+            r = subprocess.run(tool + [d + '/x.pt3', '--ai'], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, env=env)
+            self.assertTrue(r.returncode and 'Claude Code' in r.stderr)
 
 
 if __name__ == '__main__':

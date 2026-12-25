@@ -6,7 +6,7 @@ and most of the drums' work are the arrangement. It grew out of the music of The
 [Malvina](https://github.com/andykarpov/karabas-go-core-malvina), and the styles are those of The Lora. The sounds were chosen for the SAM2695
 synthesizer of the Karabas boards; any General MIDI player will do. По-русски: [README.ru.md](README.ru.md).
 
-Python 3, only the standard library.
+Python 3, only the standard library. With `--ai` [Claude](https://code.claude.com) writes the arrangement; that needs Claude Code, signed in.
 
 ## Usage
 
@@ -16,6 +16,7 @@ python3 ay2midi.py TUNE.pt3 -s chill --wav   # another style; TUNE.wav too (need
 python3 ay2midi.py TUNE.pt3 --all            # every style: TUNE-electro.mid, TUNE-rock.mid ...
 python3 ay2midi.py TUNE.txt -o NEW.mid       # after the text was edited by hand
 python3 ay2midi.py LOG.psg                   # a register log of an emulator
+python3 ay2midi.py TUNE.pt3 --ai --wav       # arranged by Claude: TUNE-ai.txt, TUNE-ai.mid, TUNE-ai.wav
 ```
 
 An existing `TUNE.txt` is kept as `TUNE.txt.bak`, one generation of it.
@@ -47,6 +48,39 @@ if it is wrong. When a log goes round, only what is before the loop's second tim
 All but `rock` and `plain` are from songs that were heard and accepted on a board. Part 7 of The Lora, the rock one, was arranged by hand:
 `rock` here is only in its spirit.
 
+## Arranged by Claude (`--ai`)
+
+The styles give every voice of the chip its instrument by simple rules. Where a composer hid three parts in one voice, an arpeggio with its
+echo comes out as a lead guitar, and the result is a set of sounds. With `--ai` Claude reads the tune by steps, finds what in it is the melody, the
+harmony, the bass, an echo, and writes a score for a band.
+
+```
+python3 ay2midi.py TUNE.pt3 --ai -s rock                            # the style as a hint; without it Claude chooses
+python3 ay2midi.py TUNE.pt3 --ai --wish "slower build-up, a flute"  # your words, any language
+python3 ay2midi.py TUNE-ai.txt --ai --wish "softer guitars"         # change the score there is
+python3 ay2midi.py TUNE-ai.txt                                      # play the score, after an edit by hand; Claude is not asked
+```
+
+- The program checks the score: every line can be read and has all its steps, the parts do not rub by a semitone, the lead plays notes of the tune. What is
+  wrong goes back to Claude, up to two times. What is left is printed with a `?`: a place to listen to, not always a fault.
+- It takes several minutes and is another arrangement every time. An existing score is kept as `.bak`.
+- The answers for a tune of two or three minutes cost about $1 at the list price; with a Claude subscription they go from its limits.
+  `--effort` (low ... max, `high` by default), `--model` and `--budget` (dollars for one answer, 5) set the limits.
+- The notes and the title of the tune are sent to Anthropic. Claude is run without tools and without your settings: it only answers with a text.
+
+The score is a text like that of the tune, with `part` lines, and is played as written, no style added:
+
+```
+bar 16 16 4
+time 0 120
+part L lead 65 110 60 60 20       a letter, a name, the General MIDI program (from 0), volume, pan, reverb, chorus
+part D drums
+L0  E5 - - - | G5 - - A5 | B5:14 - - - | - - . .       ":n" is how loud, 1 to 15, 12 without it; "|" means nothing
+D0  kh . h . | sh . h k:7 | kh . h . | sh . h o        k kick, s snare, p clap, h hat, o open hat, c crash, r ride, l m t toms
+order
+L0/D0  D0  L0/D0                  a bar: the lines that play; a part not named rests
+```
+
 ## Options
 
 | Option | |
@@ -65,7 +99,7 @@ All but `rock` and `plain` are from songs that were heard and accepted on a boar
 
 ## What comes out right and what does not
 
-The automatic result is a starting point. The songs of The Lora and Shick also had work by hand: the notes read again where the tool heard
+Without `--ai` the result is a starting point. The songs of The Lora and Shick also had work by hand: the notes read again where the tool heard
 them wrong, calm bars, the choice of sounds. From the bare register logs of eight parts of
 The Lyra II the tool puts 64 to 96 % of the notes of the scores corrected by hand in their places, by the part. The text is there to mend the rest:
 
@@ -106,4 +140,4 @@ A0/B0/C0  A1/B0/C1 ...            the tune: bar after bar, the names for all the
 3. **Arrangement.** Every voice's notes become a bass, a chord, a riff or the tune by their pitch and kind. Each half of a bar gets a chord
    from what sounds in it, and the pads and runs follow it. The drums and the transitions follow the bars where the tune has drums of its own.
 
-`python3 test_ay2midi.py` checks the tool on made up music, in under a second.
+`python3 test_ay2midi.py` checks the tool on made up music, in about a second; Claude is not asked.
