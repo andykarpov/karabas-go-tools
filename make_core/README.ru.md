@@ -23,7 +23,7 @@
 ## Сборка файла ядра
 
 ```
-python3 make_core.py <core.json> <выходной файл> [--boards go,mini,minig]
+python3 make_core.py <core.json> <выходной файл> [--boards go,mini,minig,notebook]
 ```
 
 Пути внутри JSON (`bitstream`, `filename` у ROM) считаются от **текущего каталога**, поэтому запускайте скрипт из того каталога, на который ссылается JSON (`src/` репозитория ядра):

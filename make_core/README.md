@@ -23,7 +23,7 @@ All the cores and the release repo [karabas-go](https://github.com/andykarpov/ka
 ## Building a core file
 
 ```
-python3 make_core.py <core.json> <output file> [--boards go,mini,minig]
+python3 make_core.py <core.json> <output file> [--boards go,mini,minig,notebook]
 ```
 
 Paths inside the JSON (`bitstream`, ROM `filename`) are relative to the **current directory**, so run the script from the directory the JSON refers to (a core repo's `src/`):

@@ -3,7 +3,7 @@
 # view of one board in a kgo2 file (.kg), or two files of the same format. Checks the bitstream,
 # the ROMs, the core fields, the loader, buttons, matrix, the first EEPROM content and every OSD
 # item (switch number, options as positions, defaults, conditions, hotkeys, F / FL fields).
-# Usage: python3 kg_compare.py <old> <new> [--board go|mini|minig] [--board-old ...]
+# Usage: python3 kg_compare.py <old> <new> [--board go|mini|minig|notebook] [--board-old ...]
 # Exit status 0 when they match.
 
 import argparse

@@ -10,7 +10,7 @@ import argparse
 import json
 import sys
 
-BOARDS = ["go", "mini", "minig"]
+BOARDS = ["go", "mini", "minig", "notebook"]
 
 parser = argparse.ArgumentParser(description="merge the core.json of the boards into one kgo2 core.json")
 parser.add_argument("inputs", nargs="+", help="board=file.json")

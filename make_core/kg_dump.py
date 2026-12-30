@@ -1,11 +1,11 @@
 #!/bin/env python3
 # Prints a kgo2 core file (.kg, docs/kgo2.md): the sections and what they hold.
-# Usage: python3 kg_dump.py <file.kg> [--board go|mini|minig]
+# Usage: python3 kg_dump.py <file.kg> [--board go|mini|minig|notebook]
 
 import argparse
 import struct
 
-BOARDS = { 1: "go", 2: "mini", 3: "minig" }
+BOARDS = { 1: "go", 2: "mini", 3: "minig", 4: "notebook" }
 NAMES = { 1: "STRINGS", 2: "CORE", 3: "LOADER", 4: "OSD", 5: "BUTTONS", 6: "MATRIX", 7: "EEPROM_INIT",
           8: "ROMS", 9: "BITSTREAM", 10: "BITSTREAM_LINK2" }
 TYPES = ["S", "N", "T", "H", "P", "F", "FL", "M", "-"]

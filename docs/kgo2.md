@@ -37,6 +37,7 @@ kgo2:
 | Karabas Go | 1 | `go` | `1 << 1` |
 | Karabas Mini | 2 | `mini` | `1 << 2` |
 | Karabas Mini G | 3 | `minig` | `1 << 3` |
+| Karabas Notebook | 4 | `notebook` | `1 << 4` |
 
 Bit `n` is HW_ID `n`; bit 0 is not used. A file may have any subset of the boards, one board only
 is a valid file. The firmware lists a `.kg` only if it has a bitstream for its board.
