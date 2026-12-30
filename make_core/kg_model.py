@@ -7,7 +7,7 @@ import re
 import struct
 
 OSD_TYPES = ["S", "N", "T", "H", "P", "F", "FL", "M", "-"]
-BOARDS = {"go": 1, "mini": 2, "minig": 3}
+BOARDS = {"go": 1, "mini": 2, "minig": 3, "notebook": 4}
 CORE_TYPES = {0: "boot", 1: "osd", 2: "fileloader", 255: "hidden"}
 
 

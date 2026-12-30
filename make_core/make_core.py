@@ -407,7 +407,7 @@ def kgo1_write():
 # kgo2 (.kg): one file for all boards, docs/kgo2.md     #
 #########################################################
 
-KG2_BOARDS = { "go": 1, "mini": 2, "minig": 3 } # the HW_ID of each board: bit HW_ID of the masks
+KG2_BOARDS = { "go": 1, "mini": 2, "minig": 3, "notebook": 4 } # the HW_ID of each board: bit HW_ID of the masks
 KG2_VERSION = 1
 SEC_STRINGS, SEC_CORE, SEC_LOADER, SEC_OSD, SEC_BUTTONS, SEC_MATRIX, SEC_EEPROM, SEC_ROMS, SEC_BITSTREAM, SEC_BITSTREAM_LINK2 = range(1, 11)
 KG2_SEC_NAMES = { SEC_STRINGS: "STRINGS", SEC_CORE: "CORE", SEC_LOADER: "LOADER", SEC_OSD: "OSD",
